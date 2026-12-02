@@ -88,8 +88,13 @@ export function layoutFor(W: number, H: number): Layout {
   const dpr = Math.min(window.devicePixelRatio || 1, SHOT ? 8 : 2)
   // scaled by height (capped at 1.6) and centred; never so narrow that the door leaves a phone. Extra height goes to
   // the wall above, so the floor stays at the bottom with the pills
+  if (SHOT === 'og') {
+    // the link card: closer in (scene y 280..720), the shuttlecock at about two thirds across, right of the title
+    const k = H / 440
+    return { W, H, k, dpr, ox: (W * 0.66) / k - 250, oy: H / k - 720, RW: W / k, RH: H / k }
+  }
   const k = Math.min(H / 844, 1.6, W / 376)
-  const ox = (W / k - 390) / 2 + (SHOT === 'og' ? (W / k) * 0.2 : 0)
+  const ox = (W / k - 390) / 2
   // the camera looks CAM px lower than the scene's 0..844 (the lead's gate: the play arc through the middle of the
   // screen; the top of the wall crops out, the floor shows more)
   const oy = H / k - 844 - CAM
@@ -658,8 +663,9 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
         shoe = null
         break
       case 'og':
-        kickAt(200, 650, 0)
-        run(0.5)
+        // coming down, feathers up, between the bell and the door
+        kickAt(258, 650, 0)
+        run(1.2)
         shoe = null
         break
       default:

@@ -656,6 +656,22 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
         bellUntil = now + 300
         break
       }
+      case 'high':
+        // a swipe-up high kick at its top (the highest the toy goes)
+        mode = 'air'
+        b.x = 200
+        b.y = 650
+        b.vx = 0
+        b.vy = 200
+        b.th = 0
+        doKick(200, 650, true)
+        run(0.79)
+        break
+      case 'parked3':
+        // all three on the door frame (after 90)
+        parked.push({ x: PARK_X[0], set: 'a', wob: -1 }, { x: PARK_X[1], set: 'b', wob: -1 }, { x: PARK_X[2], set: 'c', wob: -1 })
+        count = 90
+        break
       case 'card':
         count = 11
         kickAt(195, 660, 0)

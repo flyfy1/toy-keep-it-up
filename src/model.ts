@@ -52,9 +52,10 @@ export const SHOE_MS = 140
 export const LIE = (72 * Math.PI) / 180
 export const LIE_S = 0.15
 
-/** the bells, and where each one parks on the door frame's ledge (base y 242) */
+/** the bells, and where each one parks on the door frame's ledge (base y 242). Spread wider than the spec's
+ *  338/318/356 once the shuttlecock was drawn 1.35x: the third one's feathers stay on screen (to x 388) */
 export const BELLS = [30, 60, 90] as const
-export const PARK_X = [338, 318, 356] as const
+export const PARK_X = [322, 294, 350] as const
 export const PARK_Y = 242
 export const PARK_S = 0.9
 /** the next one is tossed in this long after the bell's kick (s), from here */

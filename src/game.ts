@@ -7,7 +7,7 @@
 // Two canvases: the corridor (drawn once per resize) and the live layer, redrawn only while something moves. Physics
 // runs in fixed 1/120 s steps on a game clock, so a `?shot=` still is the real state at a scripted moment.
 import {
-  BELLS, DEBOUNCE, DROP_WAIT, DT, FLICK, FLIP_S, FLOOR, HIGH, LIE, LIE_S, PARK_S, PARK_X, PARK_Y, REACH, SAVE_Y, SHOE_MS, TOSS, TOSS_AFTER,
+  BELLS, DEBOUNCE, DROP_WAIT, DT, FLICK, FLIP_S, FLOOR, HIGH, LIE, LIE_S, PARK_S, PARK_X, PARK_Y, REACH, SAVE_Y, SCALE, SHOE_MS, TOSS, TOSS_AFTER,
   type Body, type SetId, clamp, connects, isNewYear, isSwipe, kick, nextSet, parkArc, shadowOf, step, wrap,
 } from './model'
 import { ROOT_Y, type Spr, bakeBase, bakeBell, bakeFeathers, bakeMote, bakeShoe, put } from './art'
@@ -90,7 +90,9 @@ export function layoutFor(W: number, H: number): Layout {
   // the wall above, so the floor stays at the bottom with the pills
   const k = Math.min(H / 844, 1.6, W / 376)
   const ox = (W / k - 390) / 2 + (SHOT === 'og' ? (W / k) * 0.2 : 0)
-  const oy = H / k - 844
+  // the camera looks CAM px lower than the scene's 0..844 (the lead's gate: the play arc through the middle of the
+  // screen; the top of the wall crops out, the floor shows more)
+  const oy = H / k - 844 - CAM
   return { W, H, k, dpr, ox, oy, RW: W / k, RH: H / k }
 }
 /** a scene point on screen (CSS px), for the interface laid over the scene */
@@ -115,6 +117,10 @@ interface Mote {
 }
 
 const DEG = Math.PI / 180
+/** scene px the view is moved down by: the floor line (y 700) shows at 608, a centre kick's apex (y 382) at 290 */
+export const CAM = 92
+/** a parked shuttlecock's base centre: sitting on the ledge (half the base's 7 px, scaled) */
+const PARK_SIT = PARK_Y - 3.5 * SCALE
 /** where it lies at load (the hint sits on the dado above it, between the radiator and the door) */
 export const REST_X = 226
 
@@ -181,10 +187,10 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
   }
   function bake() {
     // the shuttlecock is drawn rotated: bake it finer than the screen
-    S = Math.max(3, L.dpr * L.k * 1.5)
+    S = Math.max(3, L.dpr * L.k * SCALE * 1.25)
     feathers.clear()
     baseSpr = bakeBase(S)
-    shoeSpr = bakeShoe(Math.max(2, L.dpr * L.k))
+    shoeSpr = bakeShoe(Math.max(2, L.dpr * L.k) * SCALE)
     bellSpr = bakeBell(Math.max(2, L.dpr * L.k))
     mote = bakeMote(Math.max(2, L.dpr * L.k))
   }
@@ -216,6 +222,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
     g.save()
     g.translate(x, y)
     g.rotate(th)
+    g.scale(SCALE, SCALE)
     // the feathers first, behind the base and the quill
     g.save()
     g.translate(0, ROOT_Y)
@@ -230,7 +237,8 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
   }
   function drawShadow(g: CanvasRenderingContext2D, x: number, y: number) {
     const sh = shadowOf(y)
-    const gr = g.createRadialGradient(x, 752, 0, x, 752, sh.w / 2)
+    const r = (sh.w * SCALE) / 2
+    const gr = g.createRadialGradient(x, 752, 0, x, 752, r)
     gr.addColorStop(0, `rgba(30,28,24,${sh.a})`)
     gr.addColorStop(0.6, `rgba(30,28,24,${sh.a * 0.6})`)
     gr.addColorStop(1, 'rgba(30,28,24,0)')
@@ -240,7 +248,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
     g.scale(1, 0.24)
     g.translate(-x, -752)
     g.beginPath()
-    g.arc(x, 752, sh.w / 2, 0, Math.PI * 2)
+    g.arc(x, 752, r, 0, Math.PI * 2)
     g.fill()
     g.restore()
   }
@@ -252,7 +260,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
     g.save()
     g.globalAlpha = u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25
     g.translate(shoe.x, shoe.y)
-    if (shoe.flip) g.scale(-1, 1)
+    g.scale(shoe.flip ? -SCALE : SCALE, SCALE)
     // rotate about the heel (sprite x −30, y 6 from the forefoot's top)
     g.translate(-30, 6)
     g.rotate(-a)
@@ -313,7 +321,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
       const p = parked[i]
       const t = p.wob < 0 ? 1 : (now - p.wob) / 600
       const w = t < 1 && !REDUCED ? Math.sin(t * 22) * (1 - t) * 0.14 : 0
-      drawShuttle(g, p.set, p.x, PARK_Y - 3.5, w, 0, 0)
+      drawShuttle(g, p.set, p.x, PARK_SIT, w, 0, 0)
     }
     const th = mode === 'floor' ? lieAngle() : b.th
     // between a bell's kick landing on the frame and the next one tossed in, nothing is in play
@@ -342,7 +350,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
       const x = 52 + i * 95
       g.save()
       g.translate(x, 330)
-      g.scale(2, 2)
+      g.scale(1.5, 1.5)
       drawShuttle(g, s, 0, 0, 0, 0, 0)
       g.restore()
       drawShuttle(g, s, x, 560, 0, 0, 0)
@@ -393,8 +401,8 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
     if (tossAt !== null && now >= tossAt) toss()
     if (mode === 'park' && park) {
       const u = clamp((now - park.at) / (PARK_S * 1000), 0, 1)
-      const p = parkArc(park.x0, park.y0, park.x1, PARK_Y - 3.5, u)
-      const q = parkArc(park.x0, park.y0, park.x1, PARK_Y - 3.5, Math.min(1, u + 0.02))
+      const p = parkArc(park.x0, park.y0, park.x1, PARK_SIT, u)
+      const q = parkArc(park.x0, park.y0, park.x1, PARK_SIT, Math.min(1, u + 0.02))
       // base first along the arc, turning over at the top, landing base down
       const tg = u > 0.82 ? 0 : Math.atan2(-(q.x - p.x), q.y - p.y)
       const d = wrap(tg - b.th)
@@ -491,7 +499,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
     b.flip = FLIP_S
     count++
     airInRow = 0
-    shoe = { x: b.x, y: b.y + 10, at: now, flip: b.x > 250 }
+    shoe = { x: b.x, y: b.y + 10 * SCALE, at: now, flip: b.x > 250 }
     if (high) sound.high()
     else sound.kick(count)
     const bell = (BELLS as readonly number[]).indexOf(count)
@@ -525,7 +533,7 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
     }
     // a shuttlecock on the frame
     for (const p of parked)
-      if (Math.hypot(x - p.x, y - (PARK_Y - 20)) < 30) {
+      if (Math.hypot(x - p.x, y - (PARK_Y - 27)) < 40) {
         p.wob = now
         hooks.onTap?.('roof')
         wake()
@@ -666,12 +674,12 @@ export function startGame(host: HTMLElement, hooks: GameHooks, plate = '三年�
   /** a 190 x 100 scene px picture round the shuttlecock (about the card's own shape, so the slip crops little), from
    *  both layers, with the count written on the wall at its left (the card's picture: the shuttlecock and the count) */
   function crop(): HTMLCanvasElement {
-    const w = 190
-    const h = 100
+    const w = 250
+    const h = 132
     // the shuttlecock right of centre, the count at the left
-    const cx = clamp(b.x - 30, w / 2 - 30, 390 - w / 2 + 30)
+    const cx = clamp(b.x - 40, w / 2 - 30, 390 - w / 2 + 30)
     // the feathers are above the base once it has turned over
-    const cy = clamp((mode === 'floor' ? FLOOR : b.y) - 30, h / 2, 844 - h / 2)
+    const cy = clamp((mode === 'floor' ? FLOOR : b.y) - 40, h / 2, 844 - h / 2)
     const s = L.dpr * L.k
     const c = document.createElement('canvas')
     c.width = Math.round(w * s)

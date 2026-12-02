@@ -15,13 +15,13 @@ export const CONCRETE = '#9C9B94'
 /** the door: frame x 282..390, y 250..700; ledge 242..250; window 312..362 x 300..360 */
 export const DOOR = { x0: 282, x1: 390, y0: 250, y1: 700, ledge: 242 }
 export const DOOR_WIN = { x0: 312, x1: 362, y0: 300, y1: 360 }
-/** the class plate beside the door, not above it: the frame's top is where the shuttlecocks park (x 318..356, up to
- *  y 176), which would cover the spec's (336, 214) */
-export const PLATE = { x: 228, y: 262 }
-/** the bell, 54 px lower than the spec's (58, 196): two two-line tags in English reach y 227 */
-export const BELL = { x: 58, y: 250 }
+/** The view is moved 92 px down (game.ts CAM), so the paper tags under the count (screen y 120..227) cover scene
+ *  y 212..319 at the left. The class plate goes beside the door, not above it (the frame's top is where the
+ *  shuttlecocks park, x 318..356, up to y 150), and the bell under it, both between the window and the door. */
+export const PLATE = { x: 228, y: 336 }
+export const BELL = { x: 228, y: 398 }
 /** the corridor window and the radiator under it */
-const WIN = { x0: 38, x1: 174, y0: 292, y1: 422 }
+const WIN = { x0: 38, x1: 174, y0: 326, y1: 426 }
 const RAD = { x0: 46, x1: 166, y0: 568, y1: 680 }
 
 /** the scene from x `l` to `r` and y `t` to `b` (beyond 0..390 and 0..844 on wide or tall screens). `plate` is the

@@ -3,11 +3,11 @@
 // from centring, base-first turning and the walls.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { type Body, FLOOR, REACH, connects, fly, isSwipe, kick, parkArc, quarter, shadowOf, step, targetAngle } from '../src/model.ts'
+import { type Body, DT, FLOOR, REACH, connects, fly, isSwipe, kick, parkArc, quarter, shadowOf, step, targetAngle } from '../src/model.ts'
 
 const near = (a: number, b: number, tol: number, what: string) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`)
 
-test('the flight table, from a kick at base y 650', () => {
+test("the spec's flight table (its gravity 1150 and drag 1.1), from a kick at base y 650", () => {
   // v0, apex, time to apex, back in the zone, on the floor, window
   const rows = [
     [640, 524, 0.43, 0.43, 1.12, 0.69],
@@ -18,7 +18,7 @@ test('the flight table, from a kick at base y 650', () => {
     [1500, 136, 0.8, 1.77, 2.07, 0.3],
   ]
   for (const [v0, top, tUp, tZone, tLand, win] of rows) {
-    const r = fly(v0, 650)
+    const r = fly(v0, 650, DT, 1150, 1.1)
     // the high kick's apex is 4.7 px lower at 120 Hz (141 vs 136): the step size, over 0.8 s at 1500 px/s
     near(r.top, top, v0 === 1500 ? 6 : 4, `apex ${v0}`)
     near(r.tUp, tUp, 0.03, `t apex ${v0}`)
@@ -29,11 +29,33 @@ test('the flight table, from a kick at base y 650', () => {
   }
 })
 
-test('the table keeps its shape: 0.4 s or more to react, 1.1 to 1.5 s per kick (ordinary kicks)', () => {
-  for (const v0 of [640, 730, 820, 910, 1000]) {
+test('the floatier flight the toy uses (gravity 950, drag 1.6, phase 2): same apexes, more time', () => {
+  // v0 (edge to centre, then high), apex, time to apex, back in the zone, on the floor, window. From
+  // /tmp/agent-tasks/toys-batch9/kick/calc/tune2.mjs, stepped here at 120 Hz.
+  const rows = [
+    [665, 517, 0.46, 0.55, 1.31, 0.76],
+    [852, 453, 0.55, 0.97, 1.53, 0.57],
+    [1040, 382, 0.63, 1.26, 1.76, 0.5],
+    [1560, 163, 0.79, 1.92, 2.34, 0.43],
+  ]
+  for (const [v0, top, tUp, tZone, tLand, win] of rows) {
+    const r = fly(v0, 650)
+    near(r.top, top, 4, `apex ${v0}`)
+    near(r.tUp, tUp, 0.03, `t apex ${v0}`)
+    near(r.tZone, tZone, 0.03, `t zone ${v0}`)
+    near(r.tLand, tLand, 0.03, `t floor ${v0}`)
+    near(r.window, win, 0.03, `window ${v0}`)
+  }
+  // the kick from centring spans these speeds
+  assert.equal(kick(200, 200, 0).v0, 1040)
+  assert.equal(kick(200 - REACH, 200, 0).v0, 665)
+})
+
+test('the shape: 0.4 s or more to react, every ordinary kick 1.3 to 1.8 s', () => {
+  for (const v0 of [665, 758, 852, 946, 1040]) {
     const r = fly(v0, 650)
     assert.ok(r.tZone >= 0.4, `react ${v0}`)
-    assert.ok(r.tLand >= 1.1 && r.tLand <= 1.55, `per kick ${v0}`)
+    assert.ok(r.tLand >= 1.3 && r.tLand <= 1.8, `per kick ${v0}`)
   }
 })
 
@@ -48,21 +70,21 @@ test('it rises base first and turns over near the top in about 0.2 s', () => {
 
 test('the kick from centring: speed, sideways and which way', () => {
   const k0 = kick(200, 200, 0)
-  assert.equal(k0.v0, 1000)
+  assert.equal(k0.v0, 1040)
   assert.equal(k0.vx, 0)
   const kl = kick(200 - REACH, 200, 0)
-  assert.equal(kl.v0, 640)
+  assert.equal(kl.v0, 665)
   assert.equal(kl.vx, 240) // tapped on its left: it goes right
   const kr = kick(200 + REACH / 2, 200, 100)
-  assert.equal(kr.v0, 820)
+  assert.equal(kr.v0, 852.5)
   assert.equal(kr.vx, -120 + 30)
   assert.deepEqual([0, 0.2, 0.5, 0.9, 1].map(quarter), [0, 1, 2, 4, 4])
 })
 
 test('what connects', () => {
   assert.ok(connects(200, { x: 200, y: 600, vy: 300 }))
-  assert.ok(connects(258, { x: 200, y: 520, vy: 0 }))
-  assert.ok(!connects(258.5, { x: 200, y: 600, vy: 0 }))
+  assert.ok(connects(200 + REACH, { x: 200, y: 520, vy: 0 }))
+  assert.ok(!connects(200 + REACH + 0.5, { x: 200, y: 600, vy: 0 }))
   assert.ok(!connects(200, { x: 200, y: 519, vy: 300 }))
   assert.ok(!connects(200, { x: 200, y: 600, vy: -101 }))
   assert.ok(connects(200, { x: 200, y: 600, vy: -99 }))

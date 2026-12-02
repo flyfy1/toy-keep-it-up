@@ -5,9 +5,12 @@
 // feathers up; π: base up). It turns toward "base leading" at up to 14 rad/s, so it rises base first, turns over at
 // the top and falls base first.
 
-/** gravity (px/s²) and linear drag (per second): terminal speed 1045 px/s */
-export const G = 1150
-export const K = 1.1
+/** gravity (px/s²) and linear drag (per second). Phase 2 feel pass (2026-12-03): the spec's 1150 and 1.1 (terminal
+ *  1045 px/s) fell like a stone; 950 and 1.6 (terminal 594 px/s) hang at the top and come down slower, with the kick
+ *  speeds raised so the apexes stay where the spec's table put them. Computed by
+ *  /tmp/agent-tasks/toys-batch9/kick/calc/tune2.mjs. */
+export const G = 950
+export const K = 1.6
 /** fixed physics step */
 export const DT = 1 / 120
 /** the floor: the base's y when it lies there */
@@ -18,7 +21,10 @@ export const WALL_R = 362
 /** the kick zone: the base at or below this y */
 export const ZONE_Y = 520
 /** how far from the base (x) a tap still connects */
-export const REACH = 58
+export const REACH = 78
+/** the shuttlecock and the shoe are drawn this much larger than the spec's 40 x 66 (the lead's gate: the hero at 1x);
+ *  the reach above grew with it (58 x 1.35) */
+export const SCALE = 1.35
 /** a kick is refused while it is already going up faster than this */
 export const UP_LIMIT = -100
 /** turning rate (rad/s) and the speed below which it settles base down */
@@ -32,9 +38,9 @@ export const DEBOUNCE = 120
 /** after a drop, taps are ignored this long (ms) */
 export const DROP_WAIT = 200
 /** the flick off the floor */
-export const FLICK = 900
+export const FLICK = 925
 /** the high kick */
-export const HIGH = 1500
+export const HIGH = 1560
 export const SWIPE_PX = 60
 export const SWIPE_MS = 150
 /** a kick at or below this base y is a save */
@@ -82,9 +88,9 @@ export function targetAngle(vx: number, vy: number): number {
 }
 
 /** one fixed step in the air (no floor). Returns 'wall' if it bounced off a side wall. */
-export function step(b: Body, dt = DT): 'wall' | null {
-  b.vy += (G - K * b.vy) * dt
-  b.vx -= K * b.vx * dt
+export function step(b: Body, dt = DT, g = G, k = K): 'wall' | null {
+  b.vy += (g - k * b.vy) * dt
+  b.vx -= k * b.vx * dt
   b.x += b.vx * dt
   b.y += b.vy * dt
   // turning: the shortest way, and over the top by the side it drifts to when the way is a half turn
@@ -118,7 +124,7 @@ export const connects = (tapX: number, b: Pick<Body, 'x' | 'y' | 'vy'>) => Math.
 export function kick(tapX: number, x: number, vx: number) {
   const dx = tapX - x
   const c = clamp(Math.abs(dx) / REACH, 0, 1)
-  const v0 = 1000 - 360 * c
+  const v0 = 1040 - 375 * c
   return { c, v0, vy: -v0, vx: -Math.sign(dx) * 240 * c + 0.3 * vx }
 }
 /** centring in quarters for GA: 0 (dead centre) to 4 */
@@ -128,7 +134,7 @@ export const quarter = (c: number) => Math.round(clamp(c, 0, 1) * 4)
 export const isSwipe = (dyUp: number, ms: number) => dyUp >= SWIPE_PX && ms <= SWIPE_MS
 
 /** the flight from a kick at base y0 with speed v0 straight up, stepped at dt, to the floor (the spec's table) */
-export function fly(v0: number, y0: number, dt = DT) {
+export function fly(v0: number, y0: number, dt = DT, g = G, k = K) {
   const b: Body = { x: 195, y: y0, vx: 0, vy: -v0, th: Math.PI, walled: true }
   let t = 0
   let top = y0
@@ -136,7 +142,7 @@ export function fly(v0: number, y0: number, dt = DT) {
   let tZone = 0
   let turnAt = -1
   for (let i = 0; i < 100000; i++) {
-    step(b, dt)
+    step(b, dt, g, k)
     t += dt
     if (b.y < top) {
       top = b.y
